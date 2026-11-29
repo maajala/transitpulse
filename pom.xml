@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.7</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
@@ -20,6 +20,8 @@
     <properties>
         <java.version>21</java.version>
         <gtfs-realtime-bindings.version>0.0.4</gtfs-realtime-bindings.version>
+        <!-- 1.21.4 works with Docker 29 on the GitHub runners; 1.21.3 fails to pull images there. -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencies>
