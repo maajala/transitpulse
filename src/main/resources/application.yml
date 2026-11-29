@@ -2,7 +2,7 @@ spring:
   application:
     name: transitpulse
   datasource:
-    location: ${DB_URL:jdbc:postgresql://localhost:5434/transitpulse}
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/transitpulse}
     username: ${DB_USER:transitpulse}
     password: ${DB_PASSWORD:transitpulse}
   jpa:
