@@ -1,6 +1,7 @@
 package ca.maajala.transitpulse.config;
 
 import java.time.Duration;
+import java.time.ZoneId;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,11 +15,15 @@ import org.springframework.validation.annotation.Validated;
  * @param location        a Spring resource location: {@code classpath:}, {@code file:} or {@code https:}
  * @param pollInterval    time between polls when polling is enabled
  * @param pollingEnabled  whether the scheduler polls the feed automatically
+ * @param timeZone        the agency's time zone, used to decide which day a trip belongs to
+ * @param retention       how long delay observations are kept before the nightly cleanup removes them
  */
 @Validated
 @ConfigurationProperties(prefix = "transitpulse.feed")
 public record FeedProperties(
         @NotBlank String location,
         @NotNull Duration pollInterval,
-        boolean pollingEnabled) {
+        boolean pollingEnabled,
+        @NotNull ZoneId timeZone,
+        @NotNull Duration retention) {
 }

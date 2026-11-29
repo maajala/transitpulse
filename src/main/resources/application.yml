@@ -18,6 +18,10 @@ transitpulse:
     location: ${FEED_LOCATION:classpath:feeds/sample-trip-updates.pb}
     poll-interval: ${FEED_POLL_INTERVAL:PT30S}
     polling-enabled: ${FEED_POLLING_ENABLED:false}
+    # Which calendar day a trip belongs to is decided in the agency's local time.
+    time-zone: ${FEED_TIME_ZONE:America/Toronto}
+    # Observations older than this are deleted by a nightly cleanup.
+    retention: ${FEED_RETENTION:P14D}
 
 management:
   endpoints:

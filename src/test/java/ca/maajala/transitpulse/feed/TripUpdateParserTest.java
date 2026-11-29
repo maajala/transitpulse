@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
+import com.google.protobuf.UnknownFieldSet;
 import com.google.transit.realtime.GtfsRealtime.FeedEntity;
 import com.google.transit.realtime.GtfsRealtime.FeedHeader;
 import com.google.transit.realtime.GtfsRealtime.FeedMessage;
@@ -18,9 +21,10 @@ import org.junit.jupiter.api.Test;
 
 class TripUpdateParserTest {
 
-    private static final long FEED_TIME = 1_795_887_000L; // 2026-11-28T17:30:00Z
+    private static final long FEED_TIME = 1_795_887_000L; // 2026-11-28T17:30:00Z = 12:30 in Toronto
+    private static final LocalDate FEED_DAY = LocalDate.of(2026, 11, 28);
 
-    private final TripUpdateParser parser = new TripUpdateParser();
+    private final TripUpdateParser parser = new TripUpdateParser(ZoneId.of("America/Toronto"));
 
     @Test
     void readsArrivalDelaysAndFeedTimestamp() {
@@ -32,8 +36,8 @@ class TripUpdateParserTest {
 
         assertThat(snapshot.feedTimestamp()).isEqualTo(Instant.ofEpochSecond(FEED_TIME));
         assertThat(snapshot.delays()).containsExactly(
-                new StopDelay("504", "504-trip-1", "504001", 120),
-                new StopDelay("504", "504-trip-1", "504002", -30));
+                new StopDelay("504", "504-trip-1", "504001", FEED_DAY, 120),
+                new StopDelay("504", "504-trip-1", "504002", FEED_DAY, -30));
         assertThat(snapshot.skipped()).isZero();
     }
 
@@ -43,7 +47,7 @@ class TripUpdateParserTest {
                 stop("29001", StopTimeEvent.newBuilder().setTime(FEED_TIME + 60), StopTimeEvent.newBuilder().setDelay(45))));
 
         assertThat(parser.parse(feed.toByteArray()).delays())
-                .containsExactly(new StopDelay("29", "29-trip-1", "29001", 45));
+                .containsExactly(new StopDelay("29", "29-trip-1", "29001", FEED_DAY, 45));
     }
 
     @Test
@@ -62,6 +66,71 @@ class TripUpdateParserTest {
 
         assertThat(snapshot.delays()).isEmpty();
         assertThat(snapshot.skipped()).isEqualTo(3);
+    }
+
+    @Test
+    void computesDelayFromPredictedAndScheduledTimesWhenNoDelayIsGiven() {
+        // Guelph Transit's format: time + scheduled_time, no delay field.
+        FeedMessage feed = feed(tripUpdate("3014", "484220",
+                stop("901", predicted(1_795_992_630L, 1_795_992_431L), predicted(1_795_992_630L, 1_795_992_431L)),
+                stop("902", predicted(1_795_992_400L, 1_795_992_480L), null)));
+
+        assertThat(parser.parse(feed.toByteArray()).delays()).containsExactly(
+                new StopDelay("3014", "484220", "901", FEED_DAY, 199),
+                new StopDelay("3014", "484220", "902", FEED_DAY, -80));
+    }
+
+    @Test
+    void usesDepartureTimesWhenArrivalHasNoScheduledTime() {
+        FeedMessage feed = feed(tripUpdate("3014", "484220",
+                stop("903", StopTimeEvent.newBuilder().setTime(FEED_TIME), predicted(FEED_TIME + 90, FEED_TIME))));
+
+        assertThat(parser.parse(feed.toByteArray()).delays())
+                .containsExactly(new StopDelay("3014", "484220", "903", FEED_DAY, 90));
+    }
+
+    @Test
+    void prefersTheFeedsOwnDelayOverComputingOne() {
+        StopTimeEvent.Builder both = predicted(FEED_TIME + 500, FEED_TIME).setDelay(60);
+        FeedMessage feed = feed(tripUpdate("3014", "t1", stop("901", both, null)));
+
+        assertThat(parser.parse(feed.toByteArray()).delays()).extracting(StopDelay::delaySeconds).containsExactly(60);
+    }
+
+    @Test
+    void skipsImplausibleDelays() {
+        long fourHours = 4 * 60 * 60;
+        FeedMessage feed = feed(tripUpdate("3014", "t1", stop("901", predicted(FEED_TIME + fourHours, FEED_TIME), null)));
+
+        FeedSnapshot snapshot = parser.parse(feed.toByteArray());
+
+        assertThat(snapshot.delays()).isEmpty();
+        assertThat(snapshot.skipped()).isEqualTo(1);
+    }
+
+    @Test
+    void usesTheTripStartDateAsServiceDay() {
+        TripUpdate.Builder update = tripUpdate("3014", "night-trip", stop("901", StopTimeEvent.newBuilder().setDelay(30), null));
+        update.getTripBuilder().setStartDate("20261127"); // trip began the previous evening
+
+        assertThat(parser.parse(feed(update).toByteArray()).delays())
+                .extracting(StopDelay::serviceDate)
+                .containsExactly(LocalDate.of(2026, 11, 27));
+    }
+
+    @Test
+    void fallsBackToTheFeedsLocalDateWhenStartDateIsMissing() {
+        // 03:00 UTC on Nov 29 is still Nov 28 in Toronto.
+        long lateEvening = Instant.parse("2026-11-29T03:00:00Z").getEpochSecond();
+        FeedMessage feed = FeedMessage.newBuilder()
+                .setHeader(FeedHeader.newBuilder().setGtfsRealtimeVersion("2.0").setTimestamp(lateEvening))
+                .addEntity(FeedEntity.newBuilder().setId("e").setTripUpdate(
+                        tripUpdate("3014", "t1", stop("901", StopTimeEvent.newBuilder().setDelay(10), null))))
+                .build();
+
+        assertThat(parser.parse(feed.toByteArray()).delays())
+                .extracting(StopDelay::serviceDate)
+                .containsExactly(LocalDate.of(2026, 11, 28));
     }
 
     @Test
@@ -115,6 +184,18 @@ class TripUpdateParserTest {
             update.addStopTimeUpdate(stop);
         }
         return update;
+    }
+
+    /**
+     * A stop event with a predicted time and a scheduled_time. The bindings don't know
+     * scheduled_time yet, so it is written the way it appears on the wire: field 4, a varint.
+     */
+    private static StopTimeEvent.Builder predicted(long time, long scheduledTime) {
+        UnknownFieldSet scheduled = UnknownFieldSet.newBuilder()
+                .addField(TripUpdateParser.SCHEDULED_TIME_FIELD,
+                        UnknownFieldSet.Field.newBuilder().addVarint(scheduledTime).build())
+                .build();
+        return StopTimeEvent.newBuilder().setTime(time).setUnknownFields(scheduled);
     }
 
     private static StopTimeUpdate.Builder stop(String stopId, StopTimeEvent.Builder arrival, StopTimeEvent.Builder departure) {
