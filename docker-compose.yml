@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: transitpulse
+      POSTGRES_USER: transitpulse
+      POSTGRES_PASSWORD: transitpulse
+    # 5434 on the host so it doesn't clash with a local Postgres or Lorvo's database (5433).
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

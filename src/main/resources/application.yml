@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: transitpulse
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/transitpulse}
+    username: ${DB_USER:transitpulse}
+    password: ${DB_PASSWORD:transitpulse}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+transitpulse:
+  feed:
+    # Any GTFS-realtime TripUpdates feed works here. MBTA's feed is public and needs no API key.
+    url: ${FEED_URL:https://cdn.mbta.com/realtime/TripUpdates.pb}
+    poll-interval: ${FEED_POLL_INTERVAL:PT30S}
+    polling-enabled: ${FEED_POLLING_ENABLED:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
