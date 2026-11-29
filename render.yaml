@@ -1,0 +1,29 @@
+# Render Blueprint: deploys TransitPulse as a Docker web service.
+# Secrets (database URL, user, password) and the dashboard origin are entered in the Render
+# dashboard when the Blueprint is created; they are never stored in this file.
+services:
+  - type: web
+    name: transitpulse
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FEED_LOCATION
+        value: https://glphprdtmgtfs.glphtrpcloud.com/tmgtfsrealtimewebservice/tripupdate/tripupdates.pb
+      - key: FEED_POLLING_ENABLED
+        value: "true"
+      - key: FEED_POLL_INTERVAL
+        value: PT60S
+      - key: FEED_RETENTION
+        value: P7D
+      - key: DB_POOL_SIZE
+        value: "3"

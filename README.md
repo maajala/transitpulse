@@ -26,7 +26,11 @@ PostgreSQL, and serves per-route and per-stop delay stats over a REST API.
 ## Tech
 
 Java 21 · Spring Boot 3.5 (Web, Data JPA, Validation, Actuator) · PostgreSQL 16 · Flyway ·
-GTFS-realtime protobuf bindings · JUnit 5, Mockito, Testcontainers · Docker · GitHub Actions
+GTFS-realtime protobuf bindings · JUnit 5, Mockito, Testcontainers · Docker · GitHub Actions ·
+Render · Supabase
+
+Data: [Guelph Transit](https://guelph.ca/living/getting-around/bus/) real-time feed, used under the
+City of Guelph's open data terms.
 
 ## How it fits together
 
@@ -79,6 +83,22 @@ isn't in Eastern time.
 | `FEED_TIME_ZONE` | `America/Toronto` | agency time zone, used to decide a trip's service day |
 | `FEED_RETENTION` | `P14D` | how long observations are kept |
 | `FEED_ROUTE_NAMES` | bundled Guelph names | CSV of `route_id,short_name,long_name`; blank for none |
+
+## Deploy
+
+TransitPulse runs on free tiers: **Render** (the app, from the Dockerfile via `render.yaml`),
+**Supabase** (Postgres), and an uptime monitor that calls `/actuator/health` every 5 minutes so
+Render's free instance doesn't sleep (polling the feed is outbound traffic, which doesn't count as
+activity). In production it polls Guelph Transit every 60 seconds and keeps 7 days of data.
+
+Set these in Render when creating the Blueprint:
+
+| Variable | Example |
+|---|---|
+| `DB_URL` | `jdbc:postgresql://aws-0-ca-central-1.pooler.supabase.com:5432/postgres?sslmode=require` |
+| `DB_USER` | `postgres.<project-ref>` |
+| `DB_PASSWORD` | your Supabase database password |
+| `CORS_ALLOWED_ORIGINS` | `https://transitpulse-web.vercel.app` |
 
 ## API
 

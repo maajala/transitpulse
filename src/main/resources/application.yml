@@ -1,3 +1,7 @@
+server:
+  # Hosts like Render pass the port to listen on in $PORT.
+  port: ${PORT:8080}
+
 spring:
   application:
     name: transitpulse
@@ -5,6 +9,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/transitpulse}
     username: ${DB_USER:transitpulse}
     password: ${DB_PASSWORD:transitpulse}
+    hikari:
+      # Small pool: free-tier databases limit connections, and one poller plus a few readers is plenty.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
   jpa:
     open-in-view: false
     hibernate:
@@ -24,6 +31,10 @@ transitpulse:
     retention: ${FEED_RETENTION:P14D}
     # route_id,short_name,long_name CSV so the API can show "99 Mainline" instead of "3016".
     route-names: ${FEED_ROUTE_NAMES:classpath:routes/guelph-route-names.csv}
+
+  cors:
+    # Comma-separated origins allowed to call /api from a browser (the dashboard).
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
 management:
   endpoints:

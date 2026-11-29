@@ -140,5 +140,7 @@ class TransitPulseIT {
 
         assertThat(removed).isEqualTo(72); // everything except the row updated at 17:35
         assertThat(jdbc.queryForObject("SELECT count(*) FROM delay_observation", Integer.class)).isEqualTo(1);
+        // The sample snapshot's ingest record (ingested at the fixed clock, 17:45) is newer than the cutoff.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ingest_run", Integer.class)).isEqualTo(1);
     }
 }

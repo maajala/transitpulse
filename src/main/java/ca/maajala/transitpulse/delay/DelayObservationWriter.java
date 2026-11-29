@@ -48,8 +48,13 @@ public class DelayObservationWriter {
         });
     }
 
-    /** Deletes observations last updated before the cutoff. Returns how many rows were removed. */
+    /**
+     * Deletes observations last updated before the cutoff, and the matching ingest history.
+     * Returns how many observations were removed.
+     */
     public int deleteObservedBefore(Instant cutoff) {
-        return jdbc.update("DELETE FROM delay_observation WHERE observed_at < ?", Timestamp.from(cutoff));
+        Timestamp before = Timestamp.from(cutoff);
+        jdbc.update("DELETE FROM ingest_run WHERE ingested_at < ?", before);
+        return jdbc.update("DELETE FROM delay_observation WHERE observed_at < ?", before);
     }
 }
