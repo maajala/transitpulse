@@ -40,18 +40,20 @@ class DelayControllerTest {
     @Test
     void returnsRouteSummariesForDefaultOneHourWindow() throws Exception {
         given(delayService.routeSummaries(Duration.ofHours(1)))
-                .willReturn(List.of(new RouteSummary("36", 12, 389, 592, 16.7)));
+                .willReturn(List.of(new RouteSummary("3016", "99", "Mainline", 12, 389, 592, 16.7)));
 
         mvc.perform(get("/api/routes/summary"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].routeId").value("36"))
+                .andExpect(jsonPath("$[0].routeId").value("3016"))
+                .andExpect(jsonPath("$[0].routeShortName").value("99"))
+                .andExpect(jsonPath("$[0].routeLongName").value("Mainline"))
                 .andExpect(jsonPath("$[0].averageDelaySeconds").value(389))
                 .andExpect(jsonPath("$[0].onTimePercentage").value(16.7));
     }
 
     @Test
     void returnsDelaysForARouteWithCustomWindow() throws Exception {
-        DelayView view = new DelayView("504", "504-trip-1", "504001", 420, Punctuality.LATE,
+        DelayView view = new DelayView("504", null, null, "504-trip-1", "504001", 420, Punctuality.LATE,
                 Instant.parse("2026-11-28T17:30:00Z"));
         given(delayService.delaysForRoute("504", Duration.ofMinutes(30))).willReturn(List.of(view));
 

@@ -19,10 +19,12 @@ public class DelayService {
     static final int MAX_RESULTS = 500;
 
     private final DelayObservationRepository repository;
+    private final RouteNames routeNames;
     private final Clock clock;
 
-    public DelayService(DelayObservationRepository repository, Clock clock) {
+    public DelayService(DelayObservationRepository repository, RouteNames routeNames, Clock clock) {
         this.repository = repository;
+        this.routeNames = routeNames;
         this.clock = clock;
     }
 
@@ -31,7 +33,7 @@ public class DelayService {
                 .findByRouteIdAndObservedAtGreaterThanEqualOrderByObservedAtDescDelaySecondsDesc(
                         routeId, since(window), PageRequest.of(0, MAX_RESULTS))
                 .stream()
-                .map(DelayView::from)
+                .map(o -> DelayView.from(o, routeNames))
                 .toList();
     }
 
@@ -40,7 +42,7 @@ public class DelayService {
                 .findByStopIdAndObservedAtGreaterThanEqualOrderByObservedAtDescDelaySecondsDesc(
                         stopId, since(window), PageRequest.of(0, MAX_RESULTS))
                 .stream()
-                .map(DelayView::from)
+                .map(o -> DelayView.from(o, routeNames))
                 .toList();
     }
 
@@ -48,7 +50,7 @@ public class DelayService {
         return repository
                 .summarizeRoutesSince(since(window), -Punctuality.MAX_EARLY_SECONDS, Punctuality.MAX_LATE_SECONDS)
                 .stream()
-                .map(RouteSummary::from)
+                .map(row -> RouteSummary.from(row, routeNames))
                 .toList();
     }
 

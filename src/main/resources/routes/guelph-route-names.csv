@@ -1,0 +1,27 @@
+# Guelph Transit route names for the route ids used by the live GTFS-realtime feed.
+# The public schedule (google_transit.zip) is from an older timetable with different ids, so these
+# were matched by comparing the stops each live route serves with each published route's stops
+# (see scripts/match_route_names.py). All 22 matches were 54-100% overlap and agree with each other.
+route_id,short_name,long_name
+2991,1,Edinburgh College
+2992,10,Paisley
+2993,11,Silvercreek
+2994,12,Delhi
+2995,13,Eastview
+2996,14,Grange
+2997,15,College
+2998,16,Southgate
+2999,17,Woodlawn Watson
+3000,18,Watson Woodlawn
+3001,19,Hanlon Creek
+3002,2,College Edinburgh
+3003,20,Northwest Industrial
+3004,3,Westmount
+3005,4,York
+3006,5,Goodwin
+3011,6,Ironwood
+3012,7,Niska
+3013,8,Stone Road Mall
+3014,9,Waterloo
+3015,98,Speedvale
+3016,99,Mainline

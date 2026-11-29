@@ -14,6 +14,10 @@ PostgreSQL, and serves per-route and per-stop delay stats over a REST API.
   prediction (Postgres upsert). The last update before the bus arrives is its actual delay, and
   storage grows with the timetable rather than with every 30-second poll. A nightly job deletes
   data older than the retention window (14 days by default).
+- **Route names riders know**: the API returns `routeShortName` / `routeLongName` ("99 Mainline")
+  from a small CSV. Guelph's published schedule uses older route ids than its live feed, so the
+  mapping was built by matching each live route to the published route serving the same stops
+  (`scripts/match_route_names.py`); unknown routes fall back to the raw id.
 - **Never re-processes a snapshot**: each feed snapshot is ingested once, keyed by its header timestamp.
 - **Answers "how late is it?"**: average/max delay and on-time percentage per route, plus raw
   delays for a route or stop over any window from 1 minute to 24 hours.
@@ -74,6 +78,7 @@ isn't in Eastern time.
 | `FEED_POLL_INTERVAL` | `PT30S` | time between polls |
 | `FEED_TIME_ZONE` | `America/Toronto` | agency time zone, used to decide a trip's service day |
 | `FEED_RETENTION` | `P14D` | how long observations are kept |
+| `FEED_ROUTE_NAMES` | bundled Guelph names | CSV of `route_id,short_name,long_name`; blank for none |
 
 ## API
 
@@ -91,7 +96,7 @@ isn't in Eastern time.
 Example summary entry:
 
 ```json
-{ "routeId": "36", "observations": 12, "averageDelaySeconds": 389, "maxDelaySeconds": 592, "onTimePercentage": 16.7 }
+{ "routeId": "3016", "routeShortName": "99", "routeLongName": "Mainline", "observations": 12, "averageDelaySeconds": 389, "maxDelaySeconds": 592, "onTimePercentage": 16.7 }
 ```
 
 ## Tests
@@ -117,6 +122,5 @@ trip, a skipped stop and a time-only prediction to exercise the skip rules.
 ## Roadmap
 
 - Load the static GTFS schedule for feeds that publish neither `delay` nor `scheduled_time`
-- Map internal route ids to the route numbers riders know (routes.txt)
 - Hourly rollups and trends per route
 - React + TypeScript dashboard (TransitPulse Web)

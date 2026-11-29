@@ -17,6 +17,7 @@ import org.springframework.validation.annotation.Validated;
  * @param pollingEnabled  whether the scheduler polls the feed automatically
  * @param timeZone        the agency's time zone, used to decide which day a trip belongs to
  * @param retention       how long delay observations are kept before the nightly cleanup removes them
+ * @param routeNames      optional CSV mapping route ids to rider-facing names (blank for none)
  */
 @Validated
 @ConfigurationProperties(prefix = "transitpulse.feed")
@@ -25,5 +26,6 @@ public record FeedProperties(
         @NotNull Duration pollInterval,
         boolean pollingEnabled,
         @NotNull ZoneId timeZone,
-        @NotNull Duration retention) {
+        @NotNull Duration retention,
+        String routeNames) {
 }
