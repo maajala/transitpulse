@@ -6,9 +6,15 @@ PostgreSQL, and serves per-route and per-stop delay stats over a REST API.
 
 ## What it does
 
-- **Ingests live feeds**: polls any GTFS-realtime TripUpdates feed (or runs on demand), pulls out
-  arrival delays (falling back to departure delays), and skips cancelled trips and skipped stops.
-- **Never double-counts**: each feed snapshot is stored once, keyed by its header timestamp.
+- **Ingests live feeds**: polls any GTFS-realtime TripUpdates feed (or runs on demand) and skips
+  cancelled trips, skipped stops and implausible values.
+- **Works when feeds don't publish delays**: if a stop has no `delay`, the delay is computed as the
+  predicted `time` minus the `scheduled_time` (Guelph Transit publishes it this way).
+- **Bounded storage**: one row per trip, stop and service day, updated in place with each newer
+  prediction (Postgres upsert). The last update before the bus arrives is its actual delay, and
+  storage grows with the timetable rather than with every 30-second poll. A nightly job deletes
+  data older than the retention window (14 days by default).
+- **Never re-processes a snapshot**: each feed snapshot is ingested once, keyed by its header timestamp.
 - **Answers "how late is it?"**: average/max delay and on-time percentage per route, plus raw
   delays for a route or stop over any window from 1 minute to 24 hours.
 - **On time** uses the standard transit definition: no more than 1 minute early or 5 minutes late.
@@ -47,18 +53,27 @@ curl "localhost:8080/api/routes/504/delays?window=PT24H"
 
 The sample snapshot is dated 2026-11-28 17:30 UTC, so use a wide window (`PT24H`) when trying it.
 
-### Use a live feed
+### Use live Guelph Transit data
 
-Point `FEED_LOCATION` at any agency's TripUpdates feed and turn on polling:
+Guelph Transit's TripUpdates feed is open and needs no API key:
 
 ```bash
-FEED_LOCATION=https://example-agency.com/gtfs-rt/TripUpdates.pb \
+FEED_LOCATION=https://glphprdtmgtfs.glphtrpcloud.com/tmgtfsrealtimewebservice/tripupdate/tripupdates.pb \
 FEED_POLLING_ENABLED=true \
 mvn spring-boot:run
 ```
 
-Some agencies need an API key or only publish predicted times without delays. Stops without a
-delay are skipped for now (see roadmap).
+It polls every 30 seconds. After a minute or two, `curl "localhost:8080/api/routes/summary?window=PT1H"`
+shows real routes. Any other agency's TripUpdates feed works the same way; set `FEED_TIME_ZONE` if it
+isn't in Eastern time.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `FEED_LOCATION` | bundled sample feed | `classpath:`, `file:` or `https:` location of the feed |
+| `FEED_POLLING_ENABLED` | `false` | poll automatically (and run the nightly cleanup) |
+| `FEED_POLL_INTERVAL` | `PT30S` | time between polls |
+| `FEED_TIME_ZONE` | `America/Toronto` | agency time zone, used to decide a trip's service day |
+| `FEED_RETENTION` | `P14D` | how long observations are kept |
 
 ## API
 
@@ -86,10 +101,12 @@ mvn test      # unit + web-layer tests (no Docker needed)
 mvn verify    # also runs the end-to-end test against a real Postgres via Testcontainers
 ```
 
-- `TripUpdateParserTest`: parsing rules and edge cases, using feeds built in code
+- `TripUpdateParserTest`: parsing rules and edge cases (delays from `scheduled_time`, service days
+  across midnight, implausible values), using feeds built in code
 - `PunctualityTest`, `RouteSummaryTest`: on-time boundaries and rounding
 - `DelayControllerTest`: HTTP contract and error responses
-- `TransitPulseIT`: ingest, duplicate snapshots, summaries and windows, end to end
+- `TransitPulseIT`: ingest, duplicate snapshots, summaries and windows, upserts that ignore stale
+  snapshots, and retention cleanup, end to end
 
 ## Sample data
 
@@ -99,6 +116,7 @@ trip, a skipped stop and a time-only prediction to exercise the skip rules.
 
 ## Roadmap
 
-- Load the static GTFS schedule so time-only predictions can be turned into delays
+- Load the static GTFS schedule for feeds that publish neither `delay` nor `scheduled_time`
+- Map internal route ids to the route numbers riders know (routes.txt)
 - Hourly rollups and trends per route
 - React + TypeScript dashboard (TransitPulse Web)

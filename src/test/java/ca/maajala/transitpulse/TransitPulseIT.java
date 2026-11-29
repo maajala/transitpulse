@@ -1,5 +1,6 @@
 package ca.maajala.transitpulse;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -7,7 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
+
+import ca.maajala.transitpulse.delay.DelayObservationWriter;
+import ca.maajala.transitpulse.feed.StopDelay;
 
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -20,6 +26,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -51,6 +58,12 @@ class TransitPulseIT {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private DelayObservationWriter writer;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     @Order(1)
@@ -101,5 +114,31 @@ class TransitPulseIT {
         mvc.perform(get("/api/routes/summary").param("window", "PT5M"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    @Order(6)
+    void newerPredictionUpdatesTheSameTripStopAndDayInsteadOfAddingARow() {
+        LocalDate day = LocalDate.of(2026, 11, 28);
+        StopDelay later = new StopDelay("36", "36-trip-1", "36001", day, 120);
+        StopDelay stale = new StopDelay("36", "36-trip-1", "36001", day, 999);
+
+        writer.upsert(List.of(later), Instant.parse("2026-11-28T17:35:00Z"));
+        writer.upsert(List.of(stale), Instant.parse("2026-11-28T17:31:00Z")); // older snapshot arriving late
+
+        List<Integer> delays = jdbc.queryForList(
+                "SELECT delay_seconds FROM delay_observation WHERE trip_id = ? AND stop_id = ? AND service_date = ?",
+                Integer.class, "36-trip-1", "36001", java.sql.Date.valueOf(day));
+        assertThat(delays).containsExactly(120);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM delay_observation", Integer.class)).isEqualTo(73);
+    }
+
+    @Test
+    @Order(7)
+    void retentionCleanupRemovesOldRows() {
+        int removed = writer.deleteObservedBefore(Instant.parse("2026-11-28T17:32:00Z"));
+
+        assertThat(removed).isEqualTo(72); // everything except the row updated at 17:35
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM delay_observation", Integer.class)).isEqualTo(1);
     }
 }

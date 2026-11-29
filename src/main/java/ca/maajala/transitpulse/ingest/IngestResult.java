@@ -6,7 +6,7 @@ import java.time.Instant;
  * Outcome of one ingest attempt.
  *
  * @param feedTimestamp when the agency generated the snapshot
- * @param stored        delay observations saved (0 when the snapshot was already stored)
+ * @param stored        delay predictions written or updated (0 when the snapshot was already stored)
  * @param skipped       stop updates the parser ignored
  * @param duplicate     true when this snapshot had already been ingested
  */

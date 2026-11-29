@@ -1,6 +1,7 @@
 package ca.maajala.transitpulse.delay;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +10,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A stored delay prediction for one trip at one stop, at the time of one feed snapshot. */
+/**
+ * The latest delay prediction for one trip at one stop on one service day. Rows are written by
+ * {@link DelayObservationWriter}, which updates them in place as newer snapshots arrive.
+ */
 @Entity
 @Table(name = "delay_observation")
 public class DelayObservation {
@@ -27,6 +31,9 @@ public class DelayObservation {
     @Column(name = "stop_id", nullable = false)
     private String stopId;
 
+    @Column(name = "service_date", nullable = false)
+    private LocalDate serviceDate;
+
     @Column(name = "delay_seconds", nullable = false)
     private int delaySeconds;
 
@@ -37,10 +44,12 @@ public class DelayObservation {
         // for JPA
     }
 
-    public DelayObservation(String routeId, String tripId, String stopId, int delaySeconds, Instant observedAt) {
+    public DelayObservation(String routeId, String tripId, String stopId, LocalDate serviceDate,
+                            int delaySeconds, Instant observedAt) {
         this.routeId = routeId;
         this.tripId = tripId;
         this.stopId = stopId;
+        this.serviceDate = serviceDate;
         this.delaySeconds = delaySeconds;
         this.observedAt = observedAt;
     }
@@ -59,6 +68,10 @@ public class DelayObservation {
 
     public String getStopId() {
         return stopId;
+    }
+
+    public LocalDate getServiceDate() {
+        return serviceDate;
     }
 
     public int getDelaySeconds() {

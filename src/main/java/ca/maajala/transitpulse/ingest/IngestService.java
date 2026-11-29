@@ -1,10 +1,8 @@
 package ca.maajala.transitpulse.ingest;
 
 import java.time.Clock;
-import java.util.List;
 
-import ca.maajala.transitpulse.delay.DelayObservation;
-import ca.maajala.transitpulse.delay.DelayObservationRepository;
+import ca.maajala.transitpulse.delay.DelayObservationWriter;
 import ca.maajala.transitpulse.feed.FeedSnapshot;
 import ca.maajala.transitpulse.feed.FeedSource;
 import ca.maajala.transitpulse.feed.TripUpdateParser;
@@ -13,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Downloads the feed, parses it, and stores new delay observations. */
+/** Downloads the feed, parses it, and upserts the latest prediction for each trip and stop. */
 @Service
 public class IngestService {
 
@@ -21,13 +19,13 @@ public class IngestService {
 
     private final FeedSource feedSource;
     private final TripUpdateParser parser;
-    private final DelayObservationRepository observations;
+    private final DelayObservationWriter observations;
     private final IngestRunRepository runs;
     private final Clock clock;
 
     public IngestService(FeedSource feedSource,
                          TripUpdateParser parser,
-                         DelayObservationRepository observations,
+                         DelayObservationWriter observations,
                          IngestRunRepository runs,
                          Clock clock) {
         this.feedSource = feedSource;
@@ -46,15 +44,12 @@ public class IngestService {
             return new IngestResult(snapshot.feedTimestamp(), 0, snapshot.skipped(), true);
         }
 
-        List<DelayObservation> rows = snapshot.delays().stream()
-                .map(d -> new DelayObservation(d.routeId(), d.tripId(), d.stopId(), d.delaySeconds(),
-                        snapshot.feedTimestamp()))
-                .toList();
-        observations.saveAll(rows);
-        runs.save(new IngestRun(snapshot.feedTimestamp(), clock.instant(), rows.size()));
+        int count = snapshot.delays().size();
+        observations.upsert(snapshot.delays(), snapshot.feedTimestamp());
+        runs.save(new IngestRun(snapshot.feedTimestamp(), clock.instant(), count));
 
-        log.info("Stored {} delay observations from snapshot {} ({} skipped)",
-                rows.size(), snapshot.feedTimestamp(), snapshot.skipped());
-        return new IngestResult(snapshot.feedTimestamp(), rows.size(), snapshot.skipped(), false);
+        log.info("Stored {} delay predictions from snapshot {} ({} skipped)",
+                count, snapshot.feedTimestamp(), snapshot.skipped());
+        return new IngestResult(snapshot.feedTimestamp(), count, snapshot.skipped(), false);
     }
 }
