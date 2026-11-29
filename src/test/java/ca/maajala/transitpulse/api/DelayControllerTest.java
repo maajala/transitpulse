@@ -74,12 +74,12 @@ class DelayControllerTest {
 
     @Test
     void rejectsWindowOutsideAllowedRange() throws Exception {
-        given(delayService.routeSummaries(eq(Duration.ofDays(7))))
-                .willThrow(new IllegalArgumentException("window must be between PT1M and PT24H, got PT168H"));
+        given(delayService.routeSummaries(eq(Duration.ofDays(8))))
+                .willThrow(new IllegalArgumentException("window must be between PT1M and PT168H, got PT192H"));
 
-        mvc.perform(get("/api/routes/summary").param("window", "P7D"))
+        mvc.perform(get("/api/routes/summary").param("window", "P8D"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("window must be between PT1M and PT24H, got PT168H"));
+                .andExpect(jsonPath("$.detail").value("window must be between PT1M and PT168H, got PT192H"));
     }
 
     @Test

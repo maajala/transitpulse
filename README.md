@@ -20,7 +20,7 @@ PostgreSQL, and serves per-route and per-stop delay stats over a REST API.
   (`scripts/match_route_names.py`); unknown routes fall back to the raw id.
 - **Never re-processes a snapshot**: each feed snapshot is ingested once, keyed by its header timestamp.
 - **Answers "how late is it?"**: average/max delay and on-time percentage per route, plus raw
-  delays for a route or stop over any window from 1 minute to 24 hours.
+  delays for a route or stop over any window from 1 minute to 7 days.
 - **On time** uses the standard transit definition: no more than 1 minute early or 5 minutes late.
 
 ## Tech

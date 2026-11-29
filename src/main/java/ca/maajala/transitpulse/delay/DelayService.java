@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DelayService {
 
     static final Duration MIN_WINDOW = Duration.ofMinutes(1);
-    static final Duration MAX_WINDOW = Duration.ofDays(1);
+    static final Duration MAX_WINDOW = Duration.ofDays(7);
     static final int MAX_RESULTS = 500;
 
     private final DelayObservationRepository repository;
