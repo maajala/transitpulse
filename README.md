@@ -4,6 +4,8 @@ A Spring Boot service that tracks how late transit vehicles are running. It read
 [GTFS-realtime](https://gtfs.org/realtime/) TripUpdates feed, stores every delay prediction in
 PostgreSQL, and serves per-route and per-stop delay stats over a REST API.
 
+**Live:** [dashboard](https://transitpulse-web.vercel.app) · [API](https://transitpulse-qpco.onrender.com/api/routes/summary?window=PT1H), collecting Guelph Transit data every minute.
+
 ## What it does
 
 - **Ingests live feeds**: polls any GTFS-realtime TripUpdates feed (or runs on demand) and skips
